@@ -50,6 +50,9 @@ public class XMLParser {
         public Element top;
         public PrefixMap prefixes;
 
+        // character data of the elements that are not complete yet
+        private final ElementTextBuffer text = new ElementTextBuffer();
+
         @Override
         public void startElement(String uri, String localName, String qName,
                 Attributes attributes) throws SAXException {
@@ -82,6 +85,7 @@ public class XMLParser {
 
         @Override
         public void endElement(String uri, String localName, String qName) {
+            text.flush(current);
             // check that we don't have mixed content
             if (current.hasChildren() && current.value != null) {
                 // MIXED content not allowed
@@ -93,10 +97,8 @@ public class XMLParser {
 
         @Override
         public void characters(char[] ch, int start, int length) {
-            if (current.value == null) {
-                current.value = "";
-            }
-            current.value = current.value + new String(ch, start, length);
+            // the value is set when the element ends
+            text.append(current, ch, start, length);
         }
 
         @Override

@@ -8,6 +8,8 @@ Next version (SNAPSHOT)
 - implemented NETCONF-1.1 framing
 - cleaned up some deprecated examples
 - updated root README.md 
+- parsing an element with a very large text value no longer takes time
+  quadratic in the size of the text
 
 2012-10-17
 - JNC is finally made open source! There are some changes remaining
