@@ -28,7 +28,10 @@ class ElementHandler extends DefaultHandler {
     private boolean leaf;
     private String leafNs;
     private String leafName;
-    private String leafValue;
+    private StringBuilder leafValue;
+
+    // character data of the elements that are not complete yet
+    private final ElementTextBuffer text = new ElementTextBuffer();
 
     @Override
     public void startElement(String uri, String localName, String qName,
@@ -65,7 +68,7 @@ class ElementHandler extends DefaultHandler {
             leaf = true;
             leafNs = uri;
             leafName = localName;
-            leafValue = "";
+            leafValue = new StringBuilder();
             return;
         }
         child.prefixes = prefixes;
@@ -99,6 +102,7 @@ class ElementHandler extends DefaultHandler {
     }
 
     private void unknownEndElement() {
+        text.flush(current);
         // check that we don't have mixed content
         if (current.hasChildren() && current.value != null) {
             // MIXED content not allowed
@@ -121,12 +125,14 @@ class ElementHandler extends DefaultHandler {
             // If it's a Leaf - we need to set value properly using
             // the setLeafValue method which will check restrictions
             try {
-            ((YangElement) current).setLeafValue(leafNs, leafName, leafValue);
+                ((YangElement) current).setLeafValue(leafNs, leafName,
+                        leafValue.toString());
             } catch (final JNCException e) {
                 e.printStackTrace();
                 throw (SAXException) new SAXException().initCause(e);
             }
         } else {
+            text.flush(current);
             // check that we don't have mixed content
             if (current.hasChildren() && current.value != null) {
                 // MIXED content not allowed
@@ -142,27 +148,20 @@ class ElementHandler extends DefaultHandler {
         }
     }
 
-    private void unknownCharacters(char[] ch, int start, int length) {
-        if (current.value == null) {
-            current.value = "";
-        }
-        current.value = current.value + new String(ch, start, length);
+    @Override
+    public void endDocument() {
+        // every element has normally been flushed when it ended
+        text.flushAll();
     }
 
     @Override
     public void characters(char[] ch, int start, int length) {
-        if (unknownLevel > 0) {
-            unknownCharacters(ch, start, length);
-            return;
-        }
-
-        if (leaf) {
-            leafValue = leafValue + new String(ch, start, length);
+        // The text is collected in buffers, since it may arrive in very many
+        // pieces. The value is set when the element ends.
+        if (leaf && unknownLevel == 0) {
+            leafValue.append(ch, start, length);
         } else {
-            if (current.value == null) {
-                current.value = "";
-            }
-            current.value = current.value + new String(ch, start, length);
+            text.append(current, ch, start, length);
         }
     }
 
